@@ -11960,6 +11960,22 @@ struct MetricsTests {
         expect(discoveredPaths == ["/Applications/Editor.app", "/Users/test/Tools/Side App.app"],
                "shared app discovery keeps installed apps and rejects system, transient, nested and duplicate copies")
 
+        let weChatSearchKeywords = InstalledApps.searchKeywords(name: "微信",
+                                                                  fileName: "WeChat.app")
+        let weChatSearchTerms = Set(weChatSearchKeywords
+            .split(separator: " ")
+            .map(String.init))
+        expect(weChatSearchKeywords.contains("wei xin")
+                && weChatSearchTerms.contains("WeChat")
+                && weChatSearchTerms.contains("weixin")
+                && weChatSearchTerms.contains("wx"),
+               "localized Chinese app names are searchable by disk name, full pinyin and initials")
+        let englishSearchTerms = InstalledApps.searchKeywords(name: "Safari", fileName: "Safari.app")
+            .split(separator: " ")
+            .map(String.init)
+        expect(englishSearchTerms == ["Safari"],
+               "English app names keep their ordinary disk-name keyword without synthetic initials")
+
         let noon = Date(timeIntervalSince1970: 1_800_000_000)
         expect(AppUpdatesSupport.nextCheckDate(lastCheck: noon, frequency: .off, now: noon) == nil,
                "with the schedule off nothing is armed")

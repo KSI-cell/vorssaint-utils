@@ -808,6 +808,7 @@ enum CommandBarCatalog {
                 stableKey: app.bundleID.map { "app.bundle.\($0)" } ?? "app.\(app.id)",
                 title: app.name,
                 subtitle: bar.kindApp,
+                keywords: app.searchKeywords,
                 icon: .appIcon(path: app.url.path),
                 isActive: isRunning,
                 run: { _ in

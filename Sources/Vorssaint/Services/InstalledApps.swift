@@ -14,6 +14,14 @@ enum InstalledApps {
         let url: URL
         let isSystem: Bool
 
+        /// Search names that are useful when the localized display name is
+        /// not the name a person types. A Chinese app may be shown as
+        /// "微信" while its bundle is called WeChat.app, and both the full
+        /// pinyin (weixin) and its initials (wx) are natural queries.
+        var searchKeywords: String {
+            InstalledApps.searchKeywords(name: name, fileName: url.lastPathComponent)
+        }
+
         var icon: NSImage {
             NSWorkspace.shared.icon(forFile: url.path)
         }
@@ -26,6 +34,42 @@ enum InstalledApps {
     static func name(for bundleID: String) -> String {
         guard let url = url(for: bundleID) else { return bundleID }
         return FileManager.default.displayName(atPath: url.path)
+    }
+
+    /// Returns alternate words for an app's command-bar row. The visible name
+    /// remains localized; these terms only widen how the row can be found.
+    /// `fileName` is the bundle's on-disk name, such as "WeChat.app".
+    static func searchKeywords(name: String, fileName: String) -> String {
+        var terms: [String] = []
+        var seen = Set<String>()
+
+        func append(_ value: String) {
+            let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !trimmed.isEmpty, seen.insert(trimmed).inserted else { return }
+            terms.append(trimmed)
+        }
+
+        let fileStem = URL(fileURLWithPath: fileName)
+            .deletingPathExtension()
+            .lastPathComponent
+        append(fileStem)
+
+        for source in [name, fileStem] where containsHan(source) {
+            let latin = NSMutableString(string: source)
+            guard CFStringTransform(latin, nil, kCFStringTransformToLatin, false) else {
+                continue
+            }
+
+            let pinyin = String(latin)
+                .folding(options: [.diacriticInsensitive], locale: nil)
+                .lowercased()
+            let syllables = pinyin.split(whereSeparator: \.isWhitespace)
+            append(pinyin)
+            append(syllables.joined())
+            append(syllables.compactMap(\.first).map(String.init).joined())
+        }
+
+        return terms.joined(separator: " ")
     }
 
     static func icon(for bundleID: String) -> NSImage {
@@ -160,6 +204,16 @@ enum InstalledApps {
                             bundleID: Bundle(url: url)?.bundleIdentifier,
                             url: url,
                             isSystem: isSystemApplication(at: url))
+    }
+
+    private static func containsHan(_ value: String) -> Bool {
+        value.unicodeScalars.contains { scalar in
+            let codePoint = scalar.value
+            return (0x3400...0x4DBF).contains(codePoint)
+                || (0x4E00...0x9FFF).contains(codePoint)
+                || (0xF900...0xFAFF).contains(codePoint)
+                || (0x20000...0x2FA1F).contains(codePoint)
+        }
     }
 
     static func installedBundleApplications(excluding excludedBundleIDs: Set<String>,
